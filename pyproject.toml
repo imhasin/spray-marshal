@@ -1,0 +1,28 @@
+[build-system]
+requires = ["hatchling", "hatch-vcs"]
+build-backend = "hatchling.build"
+
+[project]
+name = "spray-marshal"
+dynamic = ["version"]
+description = "Lockout-safe credential-spray manager that drives NetExec (nxc) across all its protocols, scopes every engagement to its own nxc workspace, detects which protocols each host exposes before spraying, and produces a credential x host x protocol result matrix (fail/valid/local-admin/DA). Confirmation only - no auto-loot."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=7"]
+
+[project.scripts]
+spray-marshal = "spray_marshal.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/spray_marshal"]
+
+[tool.hatch.version]
+source = "vcs"
+raw-options = { fallback_version = "0.0.0+unknown" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

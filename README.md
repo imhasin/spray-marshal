@@ -11,6 +11,10 @@ It orchestrates `nxc` as subprocess argument lists (never a shell string, never
 secrets on the command line) and reuses `nxc`'s own per-workspace SQLite
 database so results persist where `nxc` already keeps them.
 
+**Full documentation: <https://imhasin.github.io/spray-marshal/>** — every
+command and flag, the targets-file format, the two passes, lockout safety, the
+result matrix, output formats and exit codes.
+
 ## Install
 
 ```bash
@@ -86,55 +90,50 @@ spray-marshal workspace wipe lab-acme --yes
 
 ## Usage
 
+Give `run` an engagement name (`-e`), a set of targets (`--targets` and/or
+`--nmap`) and at least one credential source. By default it runs the
+lockout-safe domain pass; `--local-auth` adds a separate local-SAM pass.
+
+| Flag | What it does |
+|---|---|
+| `-e`, `--engagement NAME` | Engagement name; scopes its own `nxc` workspace (required) |
+| `--targets FILE` | Targets file: `<host-or-cidr> [protocols\|ports] [dc]` per line |
+| `--nmap FILE` | Import targets from nmap `.gnmap`/`.xml` (open ports map to protocols) |
+| `--probe` | TCP-probe protocol ports for hosts whose protocols are unknown |
+| `--protocols LIST` | Restrict to these protocols, e.g. `smb,ldap` |
+| `--users FILE` | Usernames to spray (one per line) |
+| `--passwords FILE` / `--hashes FILE` | Spray material: passwords / NTLM or `LM:NT` hashes |
+| `--pairs FILE` | Known `user:secret`, tested 1:1 (also authenticates the `--pass-pol` read) |
+| `--creds FILE` | One mixed file, auto-classified into pairs/hashes/passwords |
+| `--local-auth` / `--local-only` / `--domain-only` | Add / only / skip the local-SAM pass |
+| `--assume-no-lockout` / `--lockout-threshold N` | Loosen the domain pass instead of reading the policy |
+| `--format {table,csv,json,markdown}` / `--output FILE` / `--redact` | Report format / write `0600` / mask secrets |
+| `--dry-run` | Resolve targets/protocols/creds and print the plan; contact nothing |
+
 ```bash
-# Targets file: "<host-or-cidr> [protocols|ports] [dc]"
-cat targets.txt
-# 10.10.10.1  smb,ldap  dc
-# 10.10.10.0/24
-# 10.10.10.50 445,5985
+# Domain pass, reading the policy from the DC (needs one known-good pair)
+spray-marshal run -e lab-acme --targets targets.txt --probe \
+  --users users.txt --passwords passwords.txt --pairs known.txt --format table
 
-# Domain pass only, reading the policy from the DC (needs one known-good pair):
-spray-marshal run -e lab-acme \
-  --targets targets.txt --probe \
-  --users users.txt --passwords passwords.txt \
-  --pairs known.txt \
-  --format table
-
-# Add a separate, independent local-auth pass:
+# Add a separate, independent local-auth pass
 spray-marshal run -e lab-acme --targets targets.txt \
-  --users users.txt --passwords passwords.txt --local-auth \
-  --local-users local_users.txt
+  --users users.txt --passwords passwords.txt --local-auth --local-users local_users.txt
 
-# Import nmap instead of a hand-written targets file:
+# Import nmap and write a markdown report
 spray-marshal run -e lab-acme --nmap scan.gnmap \
   --users users.txt --hashes ntlm.txt --format markdown --output results.md
 
-# See exactly what would run, contacting nothing:
+# See exactly what would run, contacting nothing
 spray-marshal run -e lab-acme --targets targets.txt \
   --users users.txt --passwords passwords.txt --dry-run
+
+# Manage the per-engagement nxc workspaces
+spray-marshal workspace list
+spray-marshal workspace wipe lab-acme --yes
 ```
 
-### How it detects open protocols
-
-A protocol is only sprayed against a host that exposes it. Detection, in order
-of preference:
-
-1. **Explicit** per-host protocols/ports in the targets file
-   (`10.10.10.1 smb,ldap` or `10.10.10.1 445,389`).
-2. **nmap import** (`--nmap`): greppable `.gnmap` or `.xml`; open TCP ports map
-   to protocols.
-3. **Built-in TCP probe** (`--probe`): a lightweight connect check of `nxc`'s
-   protocol ports for hosts whose protocols are still unknown.
-
-Ports 88/389/636 also flag a host as a likely **Domain Controller**, which
-selects it as the domain spray target and promotes a `Pwn3d!` there to **DA**.
-
-### Credential inputs
-
-- `--users` usernames, one per line (spray subjects).
-- `--passwords` passwords / `--hashes` NTLM or `LM:NT` hashes (spray material).
-- `--pairs` known `user:secret`, tested 1:1 (also used to read `--pass-pol`).
-- `--creds` a single mixed file, auto-classified into the above.
+Every command, flag, the targets-file format, output fields and exit codes are
+in the [manual](https://imhasin.github.io/spray-marshal/manual/).
 
 Secrets are written to owner-only (`0600`) temp files and passed to `nxc`'s file
 inputs — they never appear on a command line (so they can't leak via the process
@@ -143,7 +142,7 @@ table) and are cleaned up after the run.
 ## Output
 
 The result matrix classifies every confirmed credential against every
-host+protocol:
+host+protocol, keeping the strongest result per cell:
 
 ```
 Engagement: lab-acme
@@ -157,10 +156,11 @@ jdoe        | Welcome1!   | domain-valid | V          | V
 Administrator | Hunter2   | local-admin  | .          | A
 ```
 
-Exports: `--format table|csv|json|markdown`, optionally to a `0600` file with
-`--output`. `--redact` replaces secrets with a non-reversible token for sharing.
-A "golden credentials" summary highlights which creds work widely and where you
-reached admin / DA.
+Export as `table`, `csv`, `json` or `markdown` (`--format`), optionally to a
+`0600` file (`--output`); `--redact` masks secrets for sharing. A "golden
+credentials" summary highlights which creds work widely and where you reached
+admin / DA. The classification and formats are detailed in
+[How it works](https://imhasin.github.io/spray-marshal/how-it-works/).
 
 ## Safety & scope
 
@@ -168,6 +168,14 @@ For authorized testing only (CTF labs, engagements you are permitted to test).
 It confirms credentials and reports where they work — it performs no
 post-exploitation, no dumping, and no credential feedback loop. Defaults favour
 account safety over speed; you opt into anything more aggressive.
+
+## Documentation
+
+- [Manual](https://imhasin.github.io/spray-marshal/manual/): every command and flag, the targets-file format, and exit codes.
+- [How it works](https://imhasin.github.io/spray-marshal/how-it-works/): the two passes, protocol detection, the result matrix and output formats.
+- [Lockout safety](https://imhasin.github.io/spray-marshal/lockout-safety/): how the domain pass stays under the threshold and what fail-closed means.
+- [Scope and limits](https://imhasin.github.io/spray-marshal/scope/): what it will and won't do, and known limitations.
+- [Development](https://imhasin.github.io/spray-marshal/development/): running the test suite.
 
 ## License
 

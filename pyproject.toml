@@ -24,5 +24,8 @@ packages = ["src/spray_marshal"]
 source = "vcs"
 raw-options = { fallback_version = "0.0.0+unknown" }
 
+[tool.hatch.build.hooks.vcs]
+version-file = "src/spray_marshal/_version.py"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

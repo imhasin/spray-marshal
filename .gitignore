@@ -4,6 +4,7 @@ __pycache__/
 *.egg-info/
 build/
 dist/
+site/
 .pytest_cache/
 src/spray_marshal/_version.py
 

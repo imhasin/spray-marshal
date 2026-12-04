@@ -10,11 +10,16 @@ permissions:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    # 3.9 is EOL and absent from the newest hosted image, so pin it to 22.04;
+    # the rest run on ubuntu-latest. requires-python is still >=3.9.
+    runs-on: ${{ matrix.os || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
-        python: ["3.9", "3.10", "3.11", "3.12", "3.13"]
+        python: ["3.10", "3.11", "3.12", "3.13"]
+        include:
+          - python: "3.9"
+            os: ubuntu-22.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

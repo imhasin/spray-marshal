@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+.venv/
+*.egg-info/
+build/
+dist/
+site/
+.pytest_cache/
+src/spray_marshal/_version.py
+
+# Never commit engagement data or secrets
+*.creds
+*.loot
+runs/
+out/
+*.sprayreport.*
+.venv/

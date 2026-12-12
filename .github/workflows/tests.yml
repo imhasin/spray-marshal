@@ -40,6 +40,14 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m pip install pipx
+      # pipx refuses a PIPX_HOME that other accounts can write, which the
+      # runner's shared /opt/pipx is. Use private dirs under RUNNER_TEMP.
+      - name: private pipx dirs
+        run: |
+          mkdir -m 700 -p "$RUNNER_TEMP/pipx" "$RUNNER_TEMP/pipx-bin"
+          echo "PIPX_HOME=$RUNNER_TEMP/pipx" >> "$GITHUB_ENV"
+          echo "PIPX_BIN_DIR=$RUNNER_TEMP/pipx-bin" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/pipx-bin" >> "$GITHUB_PATH"
       - run: python -m pipx install .
       - run: spray-marshal --version
       - name: dry-run smoke (contacts nothing, needs no nxc)
